@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数智补能决策驾驶舱 | 下沉市场新能源补能网络效能诊断系统</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<style>
+:root {
+  --bg-deep: #060b18;
+  --bg-dark: #0d1526;
+  --bg-card: #111e35;
+  --bg-card2: #16263f;
+  --primary: #00d4ff;
+  --primary-dim: rgba(0,212,255,0.15);
+  --secondary: #7c3aed;
+  --accent: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --text: #e2e8f0;
+  --text-dim: #64748b;
+  --text-muted: #374151;
+  --border: rgba(0,212,255,0.2);
+  --glow-cyan: 0 0 8px #00d4ff, 0 0 20px rgba(0,212,255,0.4);
+  --glow-green: 0 0 8px #10b981, 0 0 20px rgba(16,185,129,0.4);
+  --glow-purple: 0 0 8px #7c3aed, 0 0 20px rgba(124,58,237,0.4);
+  --sidebar-w: 220px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg-deep); color:var(--text); font-family:'PingFang SC','Microsoft YaHei',sans-serif; overflow:hidden; display:flex; height:100vh; }
+
+/* ===== SIDEBAR ===== */
+.sidebar {
+  width:var(--sidebar-w); min-width:var(--sidebar-w); height:100vh;
+  background:var(--bg-dark); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; z-index:100;
+  position:relative; overflow:hidden;
+}
+.sidebar::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg,transparent,var(--primary),transparent);
+  animation:scanline 3s linear infinite;
+}
+@keyframes scanline { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+
+.sidebar-logo {
+  padding:20px 16px 16px;
+  border-bottom:1px solid var(--border);
+}
+.logo-title { font-size:13px; font-weight:700; color:var(--primary); letter-spacing:1px; text-shadow:var(--glow-cyan); line-height:1.4; }
+.logo-sub { font-size:10px; color:var(--text-dim); margin-top:4px; }
+
+.sidebar-nav { flex:1; padding:12px 0; overflow-y:auto; }
+.nav-item {
+  display:flex; align-items:center; gap:10px; padding:12px 16px;
+  cursor:pointer; transition:all 0.3s; position:relative; overflow:hidden;
+  font-size:13px; color:var(--text-dim); border-left:3px solid transparent;
+  margin:2px 0;
+}
+.nav-item:hover { color:var(--primary); background:var(--primary-dim); }
+.nav-item.active { color:var(--primary); background:var(--primary-dim); border-left-color:var(--primary); text-shadow:var(--glow-cyan); }
+.nav-item .nav-icon { font-size:16px; width:20px; text-align:center; }
+.nav-item .nav-badge { margin-left:auto; font-size:10px; background:var(--danger); color:#fff; padding:1px 5px; border-radius:10px; }
+
+.sidebar-stats { padding:12px; border-top:1px solid var(--border); }
+.stat-item { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:11px; }
+.stat-label { color:var(--text-dim); }
+.stat-value { color:var(--primary); font-weight:700; font-variant-numeric:tabular-nums; }
+
+.data-ticker { margin-top:8px; font-size:10px; color:var(--text-dim); text-align:center; }
+.ticker-count { color:var(--accent); font-weight:700; font-size:12px; }
+
+/* ===== MAIN ===== */
+.main { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+
+/* ===== HEADER ===== */
+.dashboard-header {
+  height:56px; min-height:56px; background:var(--bg-dark);
+  border-bottom:1px solid var(--border); display:flex; align-items:center;
+  padding:0 20px; gap:20px; position:relative; overflow:hidden;
+}
+.dashboard-header::after {
+  content:''; position:absolute; bottom:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg,transparent,var(--primary),var(--secondary),transparent);
+}
+.header-title { font-size:16px; font-weight:700; color:var(--primary); text-shadow:var(--glow-cyan); white-space:nowrap; }
+.header-sub { font-size:11px; color:var(--text-dim); white-space:nowrap; }
+.header-kpis { display:flex; gap:16px; margin-left:auto; }
+.hkpi { text-align:center; }
+.hkpi-val { font-size:18px; font-weight:700; color:var(--primary); font-variant-numeric:tabular-nums; text-shadow:var(--glow-cyan); }
+.hkpi-val.green { color:var(--accent); text-shadow:var(--glow-green); }
+.hkpi-val.purple { color:var(--secondary); text-shadow:var(--glow-purple); }
+.hkpi-label { font-size:10px; color:var(--text-dim); }
+.header-status { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--accent); margin-left:16px; white-space:nowrap; }
+.status-dot { width:7px; height:7px; background:var(--accent); border-radius:50%; animation:pulse-green 2s infinite; }
+@keyframes pulse-green { 0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,0.7)} 50%{box-shadow:0 0 0 6px rgba(16,185,129,0)} }
+
+/* ===== MODULES ===== */
+.modules { flex:1; position:relative; overflow:hidden; }
+.module { position:absolute; inset:0; display:none; }
+.module.active { display:flex; }
+
+/* ===== MODULE 1: 灵境 ===== */
+#mod-jj { flex-direction:row; }
+.map-controls {
+  width:260px; min-width:260px; background:var(--bg-dark); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; overflow-y:auto; padding:14px; gap:12px;
+}
+.ctrl-title { font-size:11px; color:var(--text-dim); text-transform:uppercase; letter-spacing:2px; margin-bottom:4px; }
+
+.layer-toggle { display:flex; flex-direction:column; gap:6px; }
+.toggle-row {
+  display:flex; align-items:center; gap:8px; padding:8px 10px;
+  background:var(--bg-card); border-radius:6px; cursor:pointer;
+  border:1px solid transparent; transition:all 0.2s; font-size:12px;
+}
+.toggle-row:hover { border-color:var(--border); }
+.toggle-row.on { border-color:var(--primary); background:var(--primary-dim); color:var(--primary); }
+.toggle-dot { width:8px; height:8px; border-radius:50%; background:var(--text-dim); transition:all 0.2s; }
+.toggle-row.on .toggle-dot { background:var(--primary); box-shadow:var(--glow-cyan); }
+
+.station-legend { display:flex; flex-direction:column; gap:6px; }
+.legend-item { display:flex; align-items:center; gap:8px; font-size:11px; }
+.legend-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+
+.info-panel { display:flex; flex-direction:column; gap:6px; }
+.info-stat {
+  background:var(--bg-card); border-radius:6px; padding:10px 12px;
+  display:flex; justify-content:space-between; align-items:center; border:1px solid var(--border);
+}
+.info-stat-val { font-size:18px; font-weight:700; color:var(--primary); }
+.info-stat-label { font-size:11px; color:var(--text-dim); }
+
+.timeline-ctrl { }
+.timeline-slider { width:100%; accent-color:var(--primary); cursor:pointer; }
+.timeline-label { display:flex; justify-content:space-between; font-size:10px; color:var(--text-dim); margin-top:4px; }
+
+.map-wrap { flex:1; position:relative; overflow:hidden; }
+#map { width:100%; height:100%; }
+
+.map-overlay-info {
+  position:absolute; top:12px; right:12px; background:rgba(13,21,38,0.9);
+  border:1px solid var(--border); border-radius:8px; padding:12px 14px;
+  z-index:1000; font-size:11px; min-width:160px; backdrop-filter:blur(10px);
+}
+.map-overlay-info h4 { color:var(--primary); margin-bottom:8px; font-size:12px; }
+.oi-row { display:flex; justify-content:space-between; margin-bottom:4px; }
+.oi-val { color:var(--accent); font-weight:700; }
+.oi-val.red { color:var(--danger); }
+
+.station-popup { font-size:12px; line-height:1.6; }
+.popup-title { font-weight:700; color:var(--primary); font-size:13px; }
+
+/* ===== MODULE 2: 共鸣 ===== */
+#mod-gr { flex-direction:column; overflow:hidden; }
+.gr-top { display:flex; flex:1; overflow:hidden; }
+.gr-bottom { height:220px; display:flex; border-top:1px solid var(--border); }
+.gr-card {
+  background:var(--bg-card); border:1px solid var(--border); border-radius:8px;
+  padding:14px; display:flex; flex-direction:column; overflow:hidden;
+}
+.gr-card-title { font-size:11px; color:var(--primary); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; display:flex; align-items:center; gap:6px; }
+.gr-card-title::before { content:''; display:inline-block; width:3px; height:12px; background:var(--primary); border-radius:2px; box-shadow:var(--glow-cyan); }
+
+.wordcloud-wrap { flex:1; display:flex; overflow:hidden; padding:12px; gap:12px; }
+#chart-wordcloud { flex:0 0 45%; }
+.gr-right { flex:1; display:flex; flex-direction:column; gap:10px; overflow:hidden; padding:0 12px 12px 0; }
+#chart-radar { flex:1; }
+
+.comment-feed { width:260px; min-width:260px; border-left:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; padding:12px; }
+.comment-list { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+.comment-item { background:var(--bg-card2); border-radius:6px; padding:8px 10px; border-left:3px solid var(--text-dim); font-size:11px; line-height:1.5; }
+.comment-item.neg { border-left-color:var(--danger); }
+.comment-item.pos { border-left-color:var(--accent); }
+.comment-score { font-size:10px; margin-top:3px; }
+.comment-score.neg { color:var(--danger); }
+.comment-score.pos { color:var(--accent); }
+
+/* Bottom charts */
+#chart-trend { flex:1; }
+#chart-bar { flex:0 0 300px; border-left:1px solid var(--border); }
+
+/* ===== MODULE 3: 破局 ===== */
+#mod-pj { flex-direction:row; }
+.sim-panel {
+  width:300px; min-width:300px; background:var(--bg-dark); border-right:1px solid var(--border);
+  padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:14px;
+}
+.sim-title { font-size:14px; font-weight:700; color:var(--primary); text-shadow:var(--glow-cyan); }
+.sim-sub { font-size:11px; color:var(--text-dim); margin-top:2px; }
+
+.sim-control { }
+.sim-ctrl-label { font-size:11px; color:var(--text-dim); margin-bottom:6px; display:flex; justify-content:space-between; }
+.sim-ctrl-val { color:var(--primary); font-weight:700; }
+.sim-slider { width:100%; accent-color:var(--primary); cursor:pointer; height:4px; }
+
+.sim-area-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.area-btn {
+  padding:8px 6px; background:var(--bg-card); border:1px solid var(--border);
+  border-radius:6px; cursor:pointer; font-size:11px; text-align:center;
+  color:var(--text-dim); transition:all 0.2s;
+}
+.area-btn:hover { border-color:var(--primary); color:var(--primary); }
+.area-btn.selected { background:var(--primary-dim); border-color:var(--primary); color:var(--primary); }
+
+.kpi-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.kpi-card {
+  background:var(--bg-card); border:1px solid var(--border); border-radius:8px;
+  padding:10px; text-align:center; transition:all 0.5s;
+}
+.kpi-card.positive { border-color:var(--accent); }
+.kpi-val { font-size:22px; font-weight:700; color:var(--primary); font-variant-numeric:tabular-nums; }
+.kpi-val.green { color:var(--accent); text-shadow:var(--glow-green); }
+.kpi-val.warn { color:var(--warning); }
+.kpi-label { font-size:10px; color:var(--text-dim); margin-top:2px; }
+.kpi-delta { font-size:11px; color:var(--accent); margin-top:3px; font-weight:600; }
+
+.sim-btn {
+  width:100%; padding:12px; background:linear-gradient(135deg,var(--primary),var(--secondary));
+  border:none; border-radius:8px; color:#fff; font-size:13px; font-weight:700;
+  cursor:pointer; transition:all 0.3s; letter-spacing:1px;
+}
+.sim-btn:hover { box-shadow:0 0 20px rgba(0,212,255,0.4); transform:translateY(-1px); }
+.sim-btn:active { transform:translateY(0); }
+
+.sim-main { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+#sim-map { flex:0 0 55%; }
+#chart-compare { flex:1; }
+
+/* ===== MODULE 4: 洞察 ===== */
+#mod-dc { flex-direction:row; overflow:hidden; }
+.report-sidebar {
+  width:240px; min-width:240px; background:var(--bg-dark); border-right:1px solid var(--border);
+  padding:16px; display:flex; flex-direction:column; gap:12px; overflow-y:auto;
+}
+.city-grid { display:flex; flex-direction:column; gap:6px; }
+.city-btn {
+  padding:10px 12px; background:var(--bg-card); border:1px solid var(--border);
+  border-radius:6px; cursor:pointer; font-size:12px; color:var(--text-dim);
+  transition:all 0.2s; display:flex; justify-content:space-between; align-items:center;
+}
+.city-btn:hover { border-color:var(--primary); color:var(--text); }
+.city-btn.selected { background:var(--primary-dim); border-color:var(--primary); color:var(--primary); }
+.city-tag { font-size:10px; padding:2px 6px; border-radius:10px; background:rgba(16,185,129,0.2); color:var(--accent); }
+
+.gen-btn {
+  width:100%; padding:12px; background:linear-gradient(135deg,#10b981,#0891b2);
+  border:none; border-radius:8px; color:#fff; font-size:13px; font-weight:700;
+  cursor:pointer; transition:all 0.3s; letter-spacing:1px;
+}
+.gen-btn:hover { box-shadow:var(--glow-green); transform:translateY(-1px); }
+
+.print-btn {
+  width:100%; padding:10px; background:var(--bg-card); border:1px solid var(--border);
+  border-radius:8px; color:var(--text-dim); font-size:12px; cursor:pointer; transition:all 0.2s;
+}
+.print-btn:hover { border-color:var(--primary); color:var(--primary); }
+
+.report-main { flex:1; overflow-y:auto; padding:20px; }
+.report-loading { display:none; flex-direction:column; align-items:center; justify-content:center; height:200px; gap:12px; }
+.loading-spinner { width:40px; height:40px; border:3px solid var(--border); border-top-color:var(--primary); border-radius:50%; animation:spin 1s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg)} }
+
+.report-content { display:none; }
+.report-content.visible { display:block; }
+
+.report-header-section {
+  background:linear-gradient(135deg,var(--bg-card),var(--bg-card2));
+  border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:16px;
+  position:relative; overflow:hidden;
+}
+.report-header-section::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  background:linear-gradient(90deg,var(--primary),var(--secondary),var(--accent));
+}
+.report-city { font-size:24px; font-weight:700; color:var(--primary); text-shadow:var(--glow-cyan); }
+.report-date { font-size:12px; color:var(--text-dim); margin-top:4px; }
+.report-tags { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.report-tag { padding:4px 10px; border-radius:20px; font-size:11px; }
+.tag-primary { background:var(--primary-dim); color:var(--primary); border:1px solid rgba(0,212,255,0.4); }
+.tag-green { background:rgba(16,185,129,0.15); color:var(--accent); border:1px solid rgba(16,185,129,0.4); }
+.tag-purple { background:rgba(124,58,237,0.15); color:var(--secondary); border:1px solid rgba(124,58,237,0.4); }
+
+.report-section { margin-bottom:16px; }
+.report-section-title {
+  font-size:13px; font-weight:700; color:var(--primary); margin-bottom:10px;
+  padding-bottom:6px; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:8px;
+}
+.rs-num { width:20px; height:20px; background:var(--primary); color:var(--bg-deep); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; flex-shrink:0; }
+
+.report-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:12px; }
+.report-kpi {
+  background:var(--bg-card); border:1px solid var(--border); border-radius:8px;
+  padding:12px; text-align:center;
+}
+.report-kpi-val { font-size:20px; font-weight:700; color:var(--accent); }
+.report-kpi-label { font-size:10px; color:var(--text-dim); margin-top:2px; }
+
+.report-chart-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+.report-chart-box { background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:12px; }
+.rcb-title { font-size:11px; color:var(--text-dim); margin-bottom:6px; }
+
+.strategy-list { display:flex; flex-direction:column; gap:8px; }
+.strategy-item {
+  background:var(--bg-card); border-radius:8px; padding:12px; border-left:3px solid var(--primary);
+  display:flex; gap:10px;
+}
+.strategy-item.urgent { border-left-color:var(--danger); }
+.strategy-item.medium { border-left-color:var(--warning); }
+.strategy-priority { font-size:10px; padding:2px 6px; border-radius:4px; background:var(--primary-dim); color:var(--primary); align-self:flex-start; white-space:nowrap; flex-shrink:0; }
+.strategy-priority.high { background:rgba(239,68,68,0.15); color:var(--danger); }
+.strategy-priority.med { background:rgba(245,158,11,0.15); color:var(--warning); }
+.strategy-text { font-size:12px; line-height:1.5; }
+
+/* ===== SHARED ===== */
+.section-divider { height:1px; background:linear-gradient(90deg,transparent,var(--border),transparent); margin:8px 0; }
+
+.badge { display:inline-flex; align-items:center; gap:4px; font-size:10px; padding:2px 8px; border-radius:10px; }
+.badge-cyan { background:var(--primary-dim); color:var(--primary); border:1px solid rgba(0,212,255,0.3); }
+.badge-green { background:rgba(16,185,129,0.15); color:var(--accent); border:1px solid rgba(16,185,129,0.3); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width:4px; height:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+::-webkit-scrollbar-thumb:hover { background:var(--primary); }
+
+/* Leaflet dark overrides */
+.leaflet-container { background:#0d1526; }
+.leaflet-popup-content-wrapper { background:rgba(13,21,38,0.95); color:var(--text); border:1px solid var(--border); border-radius:8px; backdrop-filter:blur(10px); }
+.leaflet-popup-tip { background:rgba(13,21,38,0.95); }
+.leaflet-popup-close-button { color:var(--text-dim) !important; }
+
+/* Flow line animation */
+.flow-path { stroke-dasharray:12 6; animation:flowAnim 1.5s linear infinite; }
+@keyframes flowAnim { to { stroke-dashoffset:-18; } }
+
+/* Module transition */
+.module { transition:opacity 0.3s; opacity:0; pointer-events:none; }
+.module.active { opacity:1; pointer-events:all; }
+
+/* Pulse animation for markers */
+@keyframes markerPulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.3);opacity:0.7} }
+.marker-pulse { animation:markerPulse 2s ease-in-out infinite; }
+
+/* Glow borders */
+.glow-border { border-color:var(--primary) !important; box-shadow:0 0 12px rgba(0,212,255,0.3); }
+
+/* Tooltip */
+.custom-tooltip {
+  background:rgba(13,21,38,0.95); border:1px solid var(--border); border-radius:6px;
+  padding:6px 10px; font-size:11px; color:var(--text); backdrop-filter:blur(10px);
+  white-space:nowrap; pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-title">数智补能决策驾驶舱</div>
+    <div class="logo-sub">下沉市场新能源补能网络效能诊断</div>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-item active" data-mod="mod-jj" onclick="switchModule(this)">
+      <span class="nav-icon">🗺</span> 灵境·时空孪生图谱
+    </div>
+    <div class="nav-item" data-mod="mod-gr" onclick="switchModule(this)">
+      <span class="nav-icon">📡</span> 共鸣·情绪雷达监测
+      <span class="nav-badge">实时</span>
+    </div>
+    <div class="nav-item" data-mod="mod-pj" onclick="switchModule(this)">
+      <span class="nav-icon">⚡</span> 破局·选址仿真沙盘
+    </div>
+    <div class="nav-item" data-mod="mod-dc" onclick="switchModule(this)">
+      <span class="nav-icon">📊</span> 洞察·策略生成引擎
+    </div>
+  </div>
+  <div class="sidebar-stats">
+    <div class="ctrl-title">实时数据流</div>
+    <div class="stat-item"><span class="stat-label">监测网点</span><span class="stat-value">3,500</span></div>
+    <div class="stat-item"><span class="stat-label">处理条目</span><span class="stat-value" id="stat-records">0</span></div>
+    <div class="stat-item"><span class="stat-label">情感样本</span><span class="stat-value">10,247</span></div>
+    <div class="stat-item"><span class="stat-label">预警站点</span><span class="stat-value" style="color:var(--danger)">87</span></div>
+    <div class="data-ticker">数据更新 <span id="ticker-time">00:00</span></div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<div class="main">
+  <!-- HEADER -->
+  <header class="dashboard-header">
+    <div>
+      <div class="header-title">吉林省新能源补能网络效能诊断平台</div>
+      <div class="header-sub">覆盖二三线城市 3,500 个充电 POI · 时空双驱决策引擎</div>
+    </div>
+    <div class="header-kpis">
+      <div class="hkpi">
+        <div class="hkpi-val" id="hkpi-util">73.2<span style="font-size:12px">%</span></div>
+        <div class="hkpi-label">平均设备利用率</div>
+      </div>
+      <div class="hkpi">
+        <div class="hkpi-val green" id="hkpi-cci">82.4</div>
+        <div class="hkpi-label">CCI 补能便利指数</div>
+      </div>
+      <div class="hkpi">
+        <div class="hkpi-val purple">-0.82</div>
+        <div class="hkpi-label">负面情感均值</div>
+      </div>
+      <div class="hkpi">
+        <div class="hkpi-val" style="color:var(--warning);text-shadow:0 0 8px #f59e0b">12.5<span style="font-size:12px">%</span></div>
+        <div class="hkpi-label">潜客转化弹性系数</div>
+      </div>
+    </div>
+    <div class="header-status"><div class="status-dot"></div>系统实时运行中</div>
+  </header>
+
+  <!-- MODULES -->
+  <div class="modules">
+
+    <!-- MODULE 1: 灵境 -->
+    <section class="module active" id="mod-jj">
+      <div class="map-controls">
+        <div>
+          <div class="ctrl-title">图层控制</div>
+          <div class="layer-toggle">
+            <div class="toggle-row on" id="tog-pois" onclick="toggleLayer(this,'pois')">
+              <div class="toggle-dot"></div><span>充电桩点位</span><span style="margin-left:auto;font-size:10px;color:var(--text-dim)">3,500</span>
+            </div>
+            <div class="toggle-row on" id="tog-heat" onclick="toggleLayer(this,'heat')">
+              <div class="toggle-dot"></div><span>需求热力图</span>
+            </div>
+            <div class="toggle-row" id="tog-flow" onclick="toggleLayer(this,'flow')">
+              <div class="toggle-dot"></div><span>流光辐射线</span>
+            </div>
+            <div class="toggle-row" id="tog-complaint" onclick="toggleLayer(this,'complaint')">
+              <div class="toggle-dot"></div><span>投诉频次叠加</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div>
+          <div class="ctrl-title">站点状态图例</div>
+          <div class="station-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:#10b981;box-shadow:0 0 6px #10b981"></div><span>空闲可用</span><span style="margin-left:auto;color:var(--text-dim);font-size:11px" id="leg-idle">--</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#00d4ff;box-shadow:0 0 6px #00d4ff"></div><span>充电中</span><span style="margin-left:auto;color:var(--text-dim);font-size:11px" id="leg-busy">--</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#f59e0b;box-shadow:0 0 6px #f59e0b"></div><span>排队等候</span><span style="margin-left:auto;color:var(--text-dim);font-size:11px" id="leg-queue">--</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background:#ef4444;box-shadow:0 0 6px #ef4444"></div><span>故障离线</span><span style="margin-left:auto;color:var(--text-dim);font-size:11px" id="leg-fault">--</span></div>
+          </div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div>
+          <div class="ctrl-title">核心统计</div>
+          <div class="info-panel">
+            <div class="info-stat">
+              <div><div class="info-stat-val" id="is-total">3,500</div><div class="info-stat-label">总网点数量</div></div>
+              <span style="font-size:18px">🏗</span>
+            </div>
+            <div class="info-stat">
+              <div><div class="info-stat-val" style="color:var(--danger)" id="is-fault">8.7%</div><div class="info-stat-label">当前故障率</div></div>
+              <span style="font-size:18px">⚠️</span>
+            </div>
+            <div class="info-stat">
+              <div><div class="info-stat-val" style="color:var(--warning)" id="is-occupy">23.4%</div><div class="info-stat-label">燃油车占位率</div></div>
+              <span style="font-size:18px">🚗</span>
+            </div>
+            <div class="info-stat">
+              <div><div class="info-stat-val" style="color:var(--accent)" id="is-cci">82.4</div><div class="info-stat-label">区域 CCI 均值</div></div>
+              <span style="font-size:18px">📈</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div>
+          <div class="ctrl-title" style="margin-bottom:8px">72小时时间轴回放</div>
+          <input type="range" class="timeline-slider" id="timeline-slider" min="0" max="71" value="71" oninput="onTimelineChange(this.value)">
+          <div class="timeline-label">
+            <span id="tl-start">00:00</span>
+            <span id="tl-current" style="color:var(--primary)">当前</span>
+            <span>72h</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-overlay-info" id="selected-station-info" style="display:none">
+          <h4>📍 站点详情</h4>
+          <div id="si-content"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 2: 共鸣 -->
+    <section class="module" id="mod-gr">
+      <div class="wordcloud-wrap">
+        <div class="gr-card" style="flex:0 0 42%">
+          <div class="gr-card-title">用户情绪词云 · 10,247条原声解析</div>
+          <div id="chart-wordcloud" style="flex:1"></div>
+        </div>
+        <div class="gr-right">
+          <div class="gr-card" style="flex:1">
+            <div class="gr-card-title">情感维度雷达 · 下沉市场 vs 一线城市</div>
+            <div id="chart-radar" style="flex:1"></div>
+          </div>
+          <div class="gr-card" style="flex:0 0 90px">
+            <div class="gr-card-title">核心情感指标</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:1;align-items:center">
+              <div style="text-align:center"><div style="font-size:22px;font-weight:700;color:var(--danger)">-0.82</div><div style="font-size:10px;color:var(--text-dim)">坏桩负面均值</div></div>
+              <div style="text-align:center"><div style="font-size:22px;font-weight:700;color:var(--danger)">-0.79</div><div style="font-size:10px;color:var(--text-dim)">占位负面均值</div></div>
+              <div style="text-align:center"><div style="font-size:22px;font-weight:700;color:var(--accent)">+0.64</div><div style="font-size:10px;color:var(--text-dim)">价格满意均值</div></div>
+              <div style="text-align:center"><div style="font-size:22px;font-weight:700;color:var(--warning)">43.2%</div><div style="font-size:10px;color:var(--text-dim)">负面评价占比</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="comment-feed">
+          <div class="gr-card-title">实时舆情监测流</div>
+          <div class="comment-list" id="comment-feed-list"></div>
+        </div>
+      </div>
+      <div class="gr-bottom">
+        <div class="gr-card" style="flex:1;border-radius:0;border:none;border-top:1px solid var(--border)">
+          <div class="gr-card-title">30日情感趋势 · 按话题维度</div>
+          <div id="chart-trend" style="flex:1"></div>
+        </div>
+        <div class="gr-card" style="flex:0 0 340px;border-radius:0;border:none;border-top:1px solid var(--border);border-left:1px solid var(--border)">
+          <div class="gr-card-title">痛点排行 TOP8</div>
+          <div id="chart-bar" style="flex:1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 3: 破局 -->
+    <section class="module" id="mod-pj">
+      <div class="sim-panel">
+        <div>
+          <div class="sim-title">⚡ What-If 决策沙盘</div>
+          <div class="sim-sub">拖动参数，实时预演补建效果</div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div>
+          <div class="ctrl-title" style="margin-bottom:8px">目标区域</div>
+          <div class="sim-area-grid">
+            <div class="area-btn selected" data-area="changchun" onclick="selectArea(this)">长春市</div>
+            <div class="area-btn" data-area="jilin" onclick="selectArea(this)">吉林市</div>
+            <div class="area-btn" data-area="siping" onclick="selectArea(this)">四平市</div>
+            <div class="area-btn" data-area="tonghua" onclick="selectArea(this)">通化市</div>
+            <div class="area-btn" data-area="yanbian" onclick="selectArea(this)">延边州</div>
+            <div class="area-btn" data-area="baishan" onclick="selectArea(this)">白山市</div>
+          </div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div class="sim-control">
+          <div class="sim-ctrl-label"><span>新增快充桩数量</span><span class="sim-ctrl-val" id="sv-count">2 台</span></div>
+          <input type="range" class="sim-slider" id="sl-count" min="1" max="20" value="2" oninput="onSimChange()">
+        </div>
+        <div class="sim-control">
+          <div class="sim-ctrl-label"><span>桩体额定功率</span><span class="sim-ctrl-val" id="sv-power">120 kW</span></div>
+          <input type="range" class="sim-slider" id="sl-power" min="30" max="360" step="30" value="120" oninput="onSimChange()">
+        </div>
+        <div class="sim-control">
+          <div class="sim-ctrl-label"><span>覆盖半径缩减</span><span class="sim-ctrl-val" id="sv-radius">500 m</span></div>
+          <input type="range" class="sim-slider" id="sl-radius" min="100" max="2000" step="100" value="500" oninput="onSimChange()">
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card" id="kpi-util-card">
+            <div class="kpi-val" id="kpi-util">73.2%</div>
+            <div class="kpi-label">设备利用率</div>
+            <div class="kpi-delta" id="kpi-util-d">基准值</div>
+          </div>
+          <div class="kpi-card" id="kpi-conv-card">
+            <div class="kpi-val green" id="kpi-conv">8.4%</div>
+            <div class="kpi-label">潜客转化率</div>
+            <div class="kpi-delta" id="kpi-conv-d">基准值</div>
+          </div>
+          <div class="kpi-card" id="kpi-wait-card">
+            <div class="kpi-val warn" id="kpi-wait">18.3 min</div>
+            <div class="kpi-label">平均等待时长</div>
+            <div class="kpi-delta" id="kpi-wait-d">基准值</div>
+          </div>
+          <div class="kpi-card" id="kpi-roi-card">
+            <div class="kpi-val" style="color:var(--secondary)" id="kpi-roi">24.1%</div>
+            <div class="kpi-label">预测年化 ROI</div>
+            <div class="kpi-delta" id="kpi-roi-d">基准值</div>
+          </div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div style="font-size:11px;color:var(--text-dim);line-height:1.6;background:var(--bg-card);padding:10px;border-radius:6px;border:1px solid var(--border)">
+          <div style="color:var(--primary);font-weight:700;margin-bottom:4px">CCI 模型公式</div>
+          <div style="font-family:monospace;color:var(--accent)">CCI = α·(1/d) + β·(P/Pₘₐₓ) + γ·(1/t)</div>
+          <div style="margin-top:4px">α=0.4 β=0.35 γ=0.25</div>
+        </div>
+
+        <button class="sim-btn" onclick="runSimulation()">▶ 执行仿真分析</button>
+      </div>
+
+      <div class="sim-main">
+        <div id="sim-map" style="flex:0 0 55%;position:relative">
+          <div id="sim-map-el" style="width:100%;height:100%"></div>
+          <div id="sim-overlay" style="position:absolute;top:10px;right:10px;z-index:1000;background:rgba(13,21,38,0.9);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:11px;backdrop-filter:blur(10px);display:none">
+            <div style="color:var(--primary);font-weight:700;margin-bottom:6px">🆕 新增站点预览</div>
+            <div id="sim-overlay-content"></div>
+          </div>
+        </div>
+        <div class="gr-card" style="flex:1;border-radius:0;border:none;border-top:1px solid var(--border)">
+          <div class="gr-card-title">补建前后效能对比分析</div>
+          <div id="chart-compare" style="flex:1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 4: 洞察 -->
+    <section class="module" id="mod-dc">
+      <div class="report-sidebar">
+        <div class="sim-title">📊 策略报告生成</div>
+        <div class="sim-sub" style="font-size:11px;color:var(--text-dim);margin-top:4px">选择地市，一键生成《市场渗透策略建议书》</div>
+        <div class="section-divider"></div>
+        <div class="ctrl-title">目标地市</div>
+        <div class="city-grid">
+          <div class="city-btn selected" data-city="changchun" onclick="selectCity(this)">
+            长春市 <span class="city-tag">省会</span>
+          </div>
+          <div class="city-btn" data-city="jilin" onclick="selectCity(this)">吉林市</div>
+          <div class="city-btn" data-city="siping" onclick="selectCity(this)">四平市</div>
+          <div class="city-btn" data-city="tonghua" onclick="selectCity(this)">通化市</div>
+          <div class="city-btn" data-city="yanbian" onclick="selectCity(this)">延边朝鲜族自治州</div>
+          <div class="city-btn" data-city="baishan" onclick="selectCity(this)">白山市</div>
+          <div class="city-btn" data-city="liaoyuan" onclick="selectCity(this)">辽源市</div>
+          <div class="city-btn" data-city="songyuan" onclick="selectCity(this)">松原市</div>
+        </div>
+        <div class="section-divider"></div>
+        <button class="gen-btn" onclick="generateReport()">⚡ 生成策略报告</button>
+        <button class="print-btn" onclick="window.print()" style="margin-top:6px">🖨 导出 / 打印报告</button>
+        <div class="section-divider"></div>
+        <div style="font-size:10px;color:var(--text-dim);line-height:1.6">
+          报告包含：<br>
+          ✓ 补能网络密度分析<br>
+          ✓ 用户情感画像<br>
+          ✓ CCI 指数评级<br>
+          ✓ 竞品格局扫描<br>
+          ✓ 差异化营销策略<br>
+          ✓ 优先级执行建议
+        </div>
+      </div>
+      <div class="report-main" id="report-main">
+        <div id="report-placeholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:60%;gap:16px;color:var(--text-dim)">
+          <div style="font-size:48px">📋</div>
+          <div style="font-size:14px">请在左侧选择目标地市，点击"生成策略报告"</div>
+          <div style="font-size:12px">系统将自动整合补能效能数据、用户情绪分析及竞品情报，输出定制化决策建议</div>
+        </div>
+        <div class="report-loading" id="report-loading">
+          <div class="loading-spinner"></div>
+          <div style="color:var(--primary)">正在整合多维数据...</div>
+          <div style="font-size:11px;color:var(--text-dim)" id="loading-status">初始化数据引擎</div>
+        </div>
+        <div class="report-content" id="report-content"></div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA ENGINE
+// ============================================================
+
+const JILIN_CITIES = {
+  changchun: { name:'长春', center:[43.88,125.35], radius:0.6, count:1200, market:'成熟', cci:85.2 },
+  jilin:     { name:'吉林', center:[43.85,126.55], radius:0.5, count:620,  market:'成长', cci:78.4 },
+  siping:    { name:'四平', center:[43.17,124.35], radius:0.4, count:310,  market:'潜力', cci:71.3 },
+  tonghua:   { name:'通化', center:[41.73,125.94], radius:0.35,count:210,  market:'潜力', cci:68.7 },
+  yanbian:   { name:'延边', center:[42.88,129.51], radius:0.55,count:420,  market:'成长', cci:74.1 },
+  baishan:   { name:'白山', center:[41.94,126.42], radius:0.3, count:180,  market:'蓝海', cci:63.2 },
+  liaoyuan:  { name:'辽源', center:[42.90,125.15], radius:0.3, count:160,  market:'蓝海', cci:61.4 },
+  songyuan:  { name:'松原', center:[45.14,124.82], radius:0.4, count:280,  market:'潜力', cci:66.8 }
+};
+
+const OPERATORS = ['特来电','国家电网','星星充电','云快充','大众充电','汇充电','小桩联盟'];
+const POWERS = [7,30,60,120,180,240,360];
+const STATUS_LIST = ['idle','busy','queue','fault'];
+const STATUS_PROB = [0.45,0.35,0.12,0.08];
+
+function randn() {
+  let u=0,v=0;
+  while(u===0) u=Math.random();
+  while(v===0) v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+
+function weightedRandom(items, probs) {
+  let r = Math.random(), cum = 0;
+  for(let i=0;i<items.length;i++) { cum+=probs[i]; if(r<cum) return items[i]; }
+  return items[items.length-1];
+}
+
+// Generate all 3500 POIs
+const ALL_POIS = [];
+let poiId = 0;
+for(const [key, city] of Object.entries(JILIN_CITIES)) {
+  for(let i=0;i<city.count;i++) {
+    const lat = city.center[0] + randn()*city.radius*0.4;
+    const lng = city.center[1] + randn()*city.radius*0.4;
+    const power = POWERS[Math.floor(Math.random()*POWERS.length)];
+    const status = weightedRandom(STATUS_LIST, STATUS_PROB);
+    const operator = OPERATORS[Math.floor(Math.random()*OPERATORS.length)];
+    const complaint = Math.random() < 0.15 ? Math.floor(Math.random()*20)+1 : 0;
+    const cci = Math.min(100, Math.max(20, 60 + randn()*15 + (power>60?10:0)));
+    ALL_POIS.push({
+      id: ++poiId, city: key, cityName: city.name,
+      lat, lng, power, status, operator, complaint,
+      cci: Math.round(cci*10)/10,
+      slots: Math.floor(Math.random()*8)+2,
+      avgWait: Math.random()*25+2,
+      occupancyEV: Math.random()*0.7,
+      occupancyICE: Math.random()*0.4,
+    });
+  }
+}
+
+// Sentiment data
+const COMMENTS = [
+  { text:'充电桩坏了一半，等了半小时没人修，气死了', score:-0.87, topic:'坏桩', sentiment:'neg' },
+  { text:'燃油车停在快充位，充电桩管理员不管，太气了', score:-0.82, topic:'占位', sentiment:'neg' },
+  { text:'冬天续航掉得厉害，本来想充120快充，结果只有坏的', score:-0.79, topic:'冬季续航', sentiment:'neg' },
+  { text:'等了半个多小时，前面3辆车，快充变慢充', score:-0.74, topic:'排队', sentiment:'neg' },
+  { text:'这个充电站位置很好，旁边有超市，充电顺便购物', score:+0.78, topic:'位置', sentiment:'pos' },
+  { text:'星星充电的桩功率足，充电快，价格也合理', score:+0.71, topic:'速度', sentiment:'pos' },
+  { text:'四平这边充电站密度还可以，基本上不用担心', score:+0.65, topic:'覆盖', sentiment:'pos' },
+  { text:'App显示有桩但到了发现全坏了，平台数据太滞后', score:-0.76, topic:'信息准确', sentiment:'neg' },
+  { text:'计费方式看不懂，按度数还是按时间？不透明', score:-0.68, topic:'计费', sentiment:'neg' },
+  { text:'服务态度很好，工作人员及时处理了我的投诉', score:+0.72, topic:'服务', sentiment:'pos' },
+  { text:'二线城市充电桩数量确实少，开车出门要规划好路线', score:-0.55, topic:'密度', sentiment:'neg' },
+  { text:'国家电网的桩稳定，就是功率小了点，慢充', score:-0.3, topic:'功率', sentiment:'neg' },
+  { text:'这个场站整洁干净，还有遮雨棚，体验好', score:+0.81, topic:'环境', sentiment:'pos' },
+  { text:'充电速度比想象中快，120kW确实给力', score:+0.76, topic:'速度', sentiment:'pos' },
+  { text:'高速附近的超充站太少了，长途要提前规划', score:-0.71, topic:'高速覆盖', sentiment:'neg' },
+];
+
+const WORD_CLOUD_DATA = [
+  {name:'坏桩',value:820,color:'#ef4444'},{name:'燃油车占位',value:780,color:'#ef4444'},
+  {name:'充电',value:1100,color:'#00d4ff'},{name:'补能',value:760,color:'#00d4ff'},
+  {name:'等待',value:650,color:'#f59e0b'},{name:'故障',value:520,color:'#ef4444'},
+  {name:'排队',value:480,color:'#f59e0b'},{name:'冬季续航',value:420,color:'#f59e0b'},
+  {name:'充电慢',value:380,color:'#ef4444'},{name:'快速',value:620,color:'#10b981'},
+  {name:'方便',value:580,color:'#10b981'},{name:'整洁',value:440,color:'#10b981'},
+  {name:'价格合理',value:390,color:'#10b981'},{name:'服务好',value:320,color:'#10b981'},
+  {name:'二三线',value:700,color:'#7c3aed'},{name:'新能源',value:550,color:'#7c3aed'},
+  {name:'找不到桩',value:350,color:'#ef4444'},{name:'计费不透明',value:290,color:'#f59e0b'},
+  {name:'停电',value:210,color:'#ef4444'},{name:'覆盖广',value:280,color:'#10b981'},
+  {name:'位置好',value:260,color:'#10b981'},{name:'下沉市场',value:480,color:'#7c3aed'},
+  {name:'桩坏',value:310,color:'#ef4444'},{name:'超快充',value:240,color:'#00d4ff'},
+  {name:'120kW',value:320,color:'#00d4ff'},{name:'转化率',value:200,color:'#7c3aed'},
+  {name:'特来电',value:380,color:'#00d4ff'},{name:'星星充电',value:290,color:'#00d4ff'},
+  {name:'管理混乱',value:260,color:'#ef4444'},{name:'期待扩建',value:310,color:'#10b981'},
+];
+
+// ============================================================
+// MODULE 1: MAP (灵境)
+// ============================================================
+let mapInstance = null;
+let heatLayerInst = null;
+let poiLayerGroup = null;
+let flowLines = [];
+let flowAnimFrame = null;
+let complaintLayerGroup = null;
+let visibleLayers = { pois:true, heat:true, flow:false, complaint:false };
+
+function initMap() {
+  if(mapInstance) return;
+  mapInstance = L.map('map', {
+    center:[43.5, 126.5], zoom:7,
+    zoomControl:true, attributionControl:false
+  });
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution:'', maxZoom:18, subdomains:'abcd'
+  }).addTo(mapInstance);
+
+  // POI markers
+  poiLayerGroup = L.layerGroup().addTo(mapInstance);
+  buildPOIMarkers();
+
+  // Heatmap
+  const heatData = ALL_POIS.map(p => [p.lat, p.lng, p.complaint > 0 ? 0.8 : 0.3 + Math.random()*0.4]);
+  heatLayerInst = L.heatLayer(heatData, {
+    radius:25, blur:20, maxZoom:12,
+    gradient:{0.2:'#1a3a4a',0.5:'#0891b2',0.7:'#00d4ff',1.0:'#ffffff'}
+  }).addTo(mapInstance);
+
+  complaintLayerGroup = L.layerGroup();
+
+  updateLegendCounts();
+}
+
+function buildPOIMarkers() {
+  poiLayerGroup.clearLayers();
+  const colors = { idle:'#10b981', busy:'#00d4ff', queue:'#f59e0b', fault:'#ef4444' };
+  const glows  = { idle:'#10b981', busy:'#00d4ff', queue:'#f59e0b', fault:'#ef4444' };
+  const zoom = mapInstance ? mapInstance.getZoom() : 7;
+  const sample = zoom < 8 ? ALL_POIS.filter((_,i)=>i%5===0) : zoom < 10 ? ALL_POIS.filter((_,i)=>i%2===0) : ALL_POIS;
+
+  sample.forEach(poi => {
+    const c = colors[poi.status];
+    const icon = L.divIcon({
+      className:'',
+      html:`<div style="width:${poi.fault?10:8}px;height:${poi.fault?10:8}px;border-radius:50%;background:${c};box-shadow:0 0 6px ${c},0 0 12px ${c}40;transition:all 0.3s;cursor:pointer"></div>`,
+      iconSize:[10,10], iconAnchor:[5,5]
+    });
+    const marker = L.marker([poi.lat,poi.lng],{icon}).addTo(poiLayerGroup);
+    marker.on('click',()=>showStationInfo(poi));
+  });
+}
+
+function showStationInfo(poi) {
+  const box = document.getElementById('selected-station-info');
+  const content = document.getElementById('si-content');
+  const statusLabels = {idle:'空闲',busy:'充电中',queue:'排队',fault:'故障'};
+  const statusColors = {idle:'#10b981',busy:'#00d4ff',queue:'#f59e0b',fault:'#ef4444'};
+  content.innerHTML = `
+    <div class="oi-row"><span>${poi.operator}</span><span style="color:${statusColors[poi.status]}">${statusLabels[poi.status]}</span></div>
+    <div class="oi-row"><span>额定功率</span><span class="oi-val">${poi.power} kW</span></div>
+    <div class="oi-row"><span>充电位数</span><span class="oi-val">${poi.slots} 位</span></div>
+    <div class="oi-row"><span>CCI 指数</span><span class="oi-val">${poi.cci}</span></div>
+    <div class="oi-row"><span>平均等待</span><span class="oi-val ${poi.avgWait>15?'red':''}">${poi.avgWait.toFixed(1)} min</span></div>
+    <div class="oi-row"><span>燃油车占位</span><span class="oi-val ${poi.occupancyICE>0.2?'red':''}">${(poi.occupancyICE*100).toFixed(1)}%</span></div>
+    ${poi.complaint>0?`<div class="oi-row"><span>用户投诉</span><span class="oi-val red">${poi.complaint} 条</span></div>`:''}
+    <div style="margin-top:6px;font-size:10px;color:var(--text-dim)">${poi.cityName} · ID#${poi.id}</div>
+  `;
+  box.style.display = 'block';
+}
+
+function toggleLayer(el, layer) {
+  el.classList.toggle('on');
+  visibleLayers[layer] = el.classList.contains('on');
+  if(layer==='pois') {
+    if(visibleLayers.pois) poiLayerGroup.addTo(mapInstance);
+    else mapInstance.removeLayer(poiLayerGroup);
+  } else if(layer==='heat') {
+    if(visibleLayers.heat) heatLayerInst.addTo(mapInstance);
+    else mapInstance.removeLayer(heatLayerInst);
+  } else if(layer==='flow') {
+    if(visibleLayers.flow) startFlowAnimation();
+    else stopFlowAnimation();
+  } else if(layer==='complaint') {
+    if(visibleLayers.complaint) { buildComplaintLayer(); complaintLayerGroup.addTo(mapInstance); }
+    else mapInstance.removeLayer(complaintLayerGroup);
+  }
+}
+
+function startFlowAnimation() {
+  stopFlowAnimation();
+  // Draw SVG flow lines between nearby station clusters
+  const cityCoords = Object.values(JILIN_CITIES).map(c=>c.center);
+  cityCoords.forEach((c1,i) => {
+    cityCoords.forEach((c2,j) => {
+      if(j<=i) return;
+      const dist = Math.hypot(c1[0]-c2[0],c1[1]-c2[1]);
+      if(dist < 2.5) {
+        const line = L.polyline([c1,c2],{
+          color:'#00d4ff', weight:1.5, opacity:0.6, className:'flow-path'
+        }).addTo(mapInstance);
+        flowLines.push(line);
+      }
+    });
+  });
+}
+
+function stopFlowAnimation() {
+  flowLines.forEach(l=>mapInstance.removeLayer(l));
+  flowLines=[];
+}
+
+function buildComplaintLayer() {
+  complaintLayerGroup.clearLayers();
+  ALL_POIS.filter(p=>p.complaint>0).forEach(p=>{
+    const r = Math.min(20, p.complaint*2+8);
+    L.circleMarker([p.lat,p.lng],{
+      radius:r, color:'#ef4444', fillColor:'#ef4444', fillOpacity:0.3,
+      weight:1, opacity:0.8
+    }).bindTooltip(`投诉 ${p.complaint} 条`,{className:'custom-tooltip'})
+      .addTo(complaintLayerGroup);
+  });
+}
+
+function updateLegendCounts() {
+  const counts = {idle:0,busy:0,queue:0,fault:0};
+  ALL_POIS.forEach(p=>counts[p.status]++);
+  document.getElementById('leg-idle').textContent = counts.idle.toLocaleString();
+  document.getElementById('leg-busy').textContent = counts.busy.toLocaleString();
+  document.getElementById('leg-queue').textContent = counts.queue.toLocaleString();
+  document.getElementById('leg-fault').textContent = counts.fault.toLocaleString();
+}
+
+function onTimelineChange(val) {
+  const h = Math.floor(val);
+  const label = val>=71 ? '当前' : `${h}h前`;
+  document.getElementById('tl-current').textContent = label;
+  // Simulate status changes over time
+  ALL_POIS.forEach(p=>{
+    const t = val/71;
+    // Simulate tidal pattern: busiest at 8-9am and 6-8pm
+    const hour = (h % 24);
+    const peakBias = (hour>=7&&hour<=9)||(hour>=17&&hour<=20) ? 0.3 : -0.1;
+    const r = Math.random();
+    if(r < 0.35+peakBias) p.status='busy';
+    else if(r < 0.45+peakBias) p.status='queue';
+    else if(r < 0.53) p.status='fault';
+    else p.status='idle';
+  });
+  if(visibleLayers.pois) buildPOIMarkers();
+  updateLegendCounts();
+}
+
+// ============================================================
+// MODULE 2: EMOTION (共鸣)
+// ============================================================
+let charts = {};
+
+function initGR() {
+  initWordCloud();
+  initRadar();
+  initTrendChart();
+  initBarChart();
+  startCommentFeed();
+}
+
+function initWordCloud() {
+  const el = document.getElementById('chart-wordcloud');
+  if(!el) return;
+  const chart = echarts.init(el,'dark');
+  charts.wordcloud = chart;
+  chart.setOption({
+    backgroundColor:'transparent',
+    series:[{
+      type:'wordCloud',
+      shape:'circle',
+      sizeRange:[12,52],
+      rotationRange:[-45,90],
+      rotationStep:45,
+      gridSize:4,
+      drawOutOfBound:false,
+      textStyle:{
+        fontFamily:'PingFang SC,Microsoft YaHei,sans-serif',
+        fontWeight:'bold',
+        color: function(params) {
+          return params.data.color || '#00d4ff';
+        }
+      },
+      emphasis:{
+        focus:'self',
+        textStyle:{ shadowBlur:10, shadowColor:'#00d4ff' }
+      },
+      data: WORD_CLOUD_DATA
+    }]
+  });
+}
+
+function initRadar() {
+  const el = document.getElementById('chart-radar');
+  if(!el) return;
+  const chart = echarts.init(el,'dark');
+  charts.radar = chart;
+  chart.setOption({
+    backgroundColor:'transparent',
+    legend:{
+      data:['下沉市场','一线城市'],
+      textStyle:{color:'#64748b',fontSize:11},
+      bottom:0
+    },
+    radar:{
+      indicator:[
+        {name:'坏桩率敏感度',max:100},
+        {name:'燃油车占位',max:100},
+        {name:'充电速度期望',max:100},
+        {name:'等待时间容忍',max:100},
+        {name:'价格满意度',max:100},
+        {name:'覆盖密度满意',max:100}
+      ],
+      shape:'polygon',
+      splitNumber:4,
+      axisName:{color:'#64748b',fontSize:10},
+      splitLine:{lineStyle:{color:'rgba(0,212,255,0.1)'}},
+      splitArea:{areaStyle:{color:['rgba(0,212,255,0.02)','rgba(0,212,255,0.04)']}},
+      axisLine:{lineStyle:{color:'rgba(0,212,255,0.2)'}},
+    },
+    series:[{
+      type:'radar',
+      data:[
+        {
+          name:'下沉市场',
+          value:[82,79,68,55,64,48],
+          symbol:'circle',
+          symbolSize:5,
+          lineStyle:{color:'#ef4444',width:2},
+          areaStyle:{color:'rgba(239,68,68,0.15)'},
+          itemStyle:{color:'#ef4444'}
+        },
+        {
+          name:'一线城市',
+          value:[45,52,85,78,71,89],
+          symbol:'circle',
+          symbolSize:5,
+          lineStyle:{color:'#10b981',width:2},
+          areaStyle:{color:'rgba(16,185,129,0.15)'},
+          itemStyle:{color:'#10b981'}
+        }
+      ]
+    }]
+  });
+}
+
+function initTrendChart() {
+  const el = document.getElementById('chart-trend');
+  if(!el) return;
+  const chart = echarts.init(el,'dark');
+  charts.trend = chart;
+  const days = [];
+  for(let i=29;i>=0;i--) {
+    const d = new Date(Date.now()-i*86400000);
+    days.push(`${d.getMonth()+1}/${d.getDate()}`);
+  }
+  const genSeries = (base,noise) => days.map((_,i)=>Math.round((base+randn()*noise+Math.sin(i/5)*5)*10)/10);
+  chart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{trigger:'axis',axisPointer:{type:'cross',lineStyle:{color:'rgba(0,212,255,0.3)'}}},
+    legend:{data:['坏桩投诉','燃油车占位','充电速度','整体满意度'],textStyle:{color:'#64748b',fontSize:10},right:0,top:0},
+    grid:{top:30,right:120,bottom:20,left:40,containLabel:true},
+    xAxis:{type:'category',data:days,axisLabel:{color:'#64748b',fontSize:9},axisLine:{lineStyle:{color:'rgba(0,212,255,0.2)'}},splitLine:{show:false}},
+    yAxis:{type:'value',min:-1,max:1,axisLabel:{color:'#64748b',fontSize:9,formatter:v=>v.toFixed(1)},axisLine:{show:false},splitLine:{lineStyle:{color:'rgba(255,255,255,0.05)'}}},
+    series:[
+      {name:'坏桩投诉',type:'line',smooth:true,data:genSeries(-0.75,0.08),lineStyle:{color:'#ef4444',width:2},areaStyle:{color:'rgba(239,68,68,0.1)'},showSymbol:false},
+      {name:'燃油车占位',type:'line',smooth:true,data:genSeries(-0.70,0.10),lineStyle:{color:'#f59e0b',width:2},showSymbol:false},
+      {name:'充电速度',type:'line',smooth:true,data:genSeries(-0.30,0.12),lineStyle:{color:'#7c3aed',width:2},showSymbol:false},
+      {name:'整体满意度',type:'line',smooth:true,data:genSeries(0.15,0.15),lineStyle:{color:'#10b981',width:2},showSymbol:false},
+    ]
+  });
+}
+
+function initBarChart() {
+  const el = document.getElementById('chart-bar');
+  if(!el) return;
+  const chart = echarts.init(el,'dark');
+  charts.bar = chart;
+  const issues = ['坏桩/故障','燃油车占位','排队等待长','信息不准确','充电慢','计费不透明','覆盖不足','冬季续航'];
+  const vals   = [820,780,650,580,520,380,310,280];
+  chart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{trigger:'axis'},
+    grid:{top:10,right:10,bottom:20,left:80,containLabel:false},
+    xAxis:{type:'value',axisLabel:{show:false},splitLine:{lineStyle:{color:'rgba(255,255,255,0.05)'}}},
+    yAxis:{type:'category',data:issues,axisLabel:{color:'#94a3b8',fontSize:10}},
+    series:[{
+      type:'bar',barMaxWidth:12,
+      data:vals.map((v,i)=>({
+        value:v,
+        itemStyle:{
+          color:new echarts.graphic.LinearGradient(0,0,1,0,[
+            {offset:0,color:i<4?'rgba(239,68,68,0.8)':'rgba(245,158,11,0.8)'},
+            {offset:1,color:i<4?'#ef4444':'#f59e0b'}
+          ]),
+          borderRadius:[0,4,4,0]
+        }
+      })),
+      label:{show:true,position:'right',color:'#94a3b8',fontSize:9}
+    }]
+  });
+}
+
+let commentIdx = 0;
+function startCommentFeed() {
+  const list = document.getElementById('comment-feed-list');
+  function addComment() {
+    const c = COMMENTS[commentIdx % COMMENTS.length];
+    commentIdx++;
+    const div = document.createElement('div');
+    div.className = `comment-item ${c.sentiment}`;
+    div.innerHTML = `${c.text}<div class="comment-score ${c.sentiment}">情感得分: ${c.score.toFixed(2)} · ${c.topic}</div>`;
+    list.insertBefore(div, list.firstChild);
+    if(list.children.length>12) list.removeChild(list.lastChild);
+    setTimeout(addComment, 2500 + Math.random()*2000);
+  }
+  addComment();
+}
+
+// ============================================================
+// MODULE 3: SIMULATION (破局)
+// ============================================================
+let simMap = null;
+let simPoiGroup = null;
+let simNewGroup = null;
+let compareChart = null;
+let selectedArea = 'changchun';
+
+const BASE_STATS = {util:73.2,conv:8.4,wait:18.3,roi:24.1};
+
+function initSimMap() {
+  if(simMap) return;
+  simMap = L.map('sim-map-el',{center:[43.88,125.35],zoom:9,zoomControl:true,attributionControl:false});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:18,subdomains:'abcd'}).addTo(simMap);
+  simPoiGroup = L.layerGroup().addTo(simMap);
+  simNewGroup = L.layerGroup().addTo(simMap);
+  buildSimBaseLayer();
+}
+
+function buildSimBaseLayer() {
+  simPoiGroup.clearLayers();
+  const city = JILIN_CITIES[selectedArea];
+  const cityPois = ALL_POIS.filter(p=>p.city===selectedArea);
+  const colors = {idle:'#10b981',busy:'#00d4ff',queue:'#f59e0b',fault:'#ef4444'};
+  cityPois.forEach(p=>{
+    const c = colors[p.status];
+    L.circleMarker([p.lat,p.lng],{radius:5,color:c,fillColor:c,fillOpacity:0.7,weight:1,opacity:0.9})
+     .bindTooltip(`${p.operator} · ${p.power}kW · CCI:${p.cci}`,{className:'custom-tooltip'})
+     .addTo(simPoiGroup);
+  });
+  simMap.setView(city.center, 10);
+}
+
+function selectArea(el) {
+  document.querySelectorAll('.area-btn').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedArea = el.dataset.area;
+  if(simMap) buildSimBaseLayer();
+  onSimChange();
+}
+
+function onSimChange() {
+  const count = parseInt(document.getElementById('sl-count').value);
+  const power  = parseInt(document.getElementById('sl-power').value);
+  const radius = parseInt(document.getElementById('sl-radius').value);
+  document.getElementById('sv-count').textContent = `${count} 台`;
+  document.getElementById('sv-power').textContent = `${power} kW`;
+  document.getElementById('sv-radius').textContent = `${radius} m`;
+  calcSimKPIs(count,power,radius);
+}
+
+function calcSimKPIs(count,power,radius) {
+  // CCI-based conversion elasticity: each 500m reduction → +12.5% non-linear
+  const radiusFactor = Math.pow(500/radius, 0.7);
+  const powerFactor  = Math.log10(power/60+1);
+  const countFactor  = Math.log(count+1)/Math.log(21);
+
+  const deltaUtil = Math.min(18, count*2.1 + power/60*1.5) * radiusFactor;
+  const deltaConv = 12.5 * radiusFactor * powerFactor * (1+countFactor*0.3);
+  const deltaWait = -(count*1.8 + power/120*2) * radiusFactor;
+  const deltaROI  = deltaConv * 1.9 - count * 0.8;
+
+  const newUtil = Math.min(98, BASE_STATS.util + deltaUtil);
+  const newConv = Math.min(35, BASE_STATS.conv + deltaConv);
+  const newWait = Math.max(2, BASE_STATS.wait + deltaWait);
+  const newROI  = Math.min(80, BASE_STATS.roi + deltaROI);
+
+  document.getElementById('kpi-util').textContent = newUtil.toFixed(1)+'%';
+  document.getElementById('kpi-conv').textContent = newConv.toFixed(1)+'%';
+  document.getElementById('kpi-wait').textContent = newWait.toFixed(1)+' min';
+  document.getElementById('kpi-roi').textContent  = newROI.toFixed(1)+'%';
+
+  const ud = deltaUtil, cd = deltaConv, wd = deltaWait, rd = deltaROI;
+  document.getElementById('kpi-util-d').textContent = (ud>0?'▲':'')+ud.toFixed(1)+'%';
+  document.getElementById('kpi-conv-d').textContent = '▲'+cd.toFixed(1)+'%';
+  document.getElementById('kpi-wait-d').textContent = wd.toFixed(1)+' min';
+  document.getElementById('kpi-roi-d').textContent  = (rd>0?'▲':'')+rd.toFixed(1)+'%';
+
+  ['kpi-util-d','kpi-conv-d'].forEach(id=>{ document.getElementById(id).style.color='var(--accent)'; });
+  document.getElementById('kpi-wait-d').style.color = 'var(--accent)';
+  document.getElementById('kpi-roi-d').style.color = rd>0?'var(--accent)':'var(--danger)';
+}
+
+function runSimulation() {
+  const count = parseInt(document.getElementById('sl-count').value);
+  const power  = parseInt(document.getElementById('sl-power').value);
+  const city = JILIN_CITIES[selectedArea];
+
+  // Place new stations on map
+  simNewGroup.clearLayers();
+  for(let i=0;i<count;i++) {
+    const lat = city.center[0] + (Math.random()-0.5)*city.radius*0.6;
+    const lng = city.center[1] + (Math.random()-0.5)*city.radius*0.6;
+    // Glowing new station marker
+    const icon = L.divIcon({
+      className:'',
+      html:`<div style="position:relative">
+        <div style="width:16px;height:16px;border-radius:50%;background:#10b981;box-shadow:0 0 15px #10b981,0 0 30px rgba(16,185,129,0.5);border:2px solid #fff;animation:markerPulse 1.5s ease-in-out infinite"></div>
+        <div style="position:absolute;top:-20px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:9px;color:#10b981;background:rgba(13,21,38,0.9);padding:1px 4px;border-radius:3px;border:1px solid #10b981">新增 ${power}kW</div>
+      </div>`,
+      iconSize:[16,16], iconAnchor:[8,8]
+    });
+    const m = L.marker([lat,lng],{icon}).addTo(simNewGroup);
+    // Coverage circle
+    L.circle([lat,lng],{radius:parseInt(document.getElementById('sl-radius').value),
+      color:'rgba(16,185,129,0.6)',fillColor:'rgba(16,185,129,0.1)',fillOpacity:1,weight:1,dashArray:'5 5'
+    }).addTo(simNewGroup);
+  }
+
+  const overlay = document.getElementById('sim-overlay');
+  overlay.style.display = 'block';
+  document.getElementById('sim-overlay-content').innerHTML =
+    `<div style="color:var(--text-dim)">新增站点: <span style="color:var(--accent)">${count} 台</span></div>
+     <div style="color:var(--text-dim)">功率规格: <span style="color:var(--accent)">${power} kW</span></div>
+     <div style="color:var(--text-dim)">覆盖半径: <span style="color:var(--accent)">${document.getElementById('sl-radius').value} m</span></div>
+     <div style="margin-top:6px;color:var(--primary)">地图已更新 ✓</div>`;
+
+  updateCompareChart();
+}
+
+function updateCompareChart() {
+  if(!compareChart) {
+    compareChart = echarts.init(document.getElementById('chart-compare'),'dark');
+  }
+  const count  = parseInt(document.getElementById('sl-count').value);
+  const power  = parseInt(document.getElementById('sl-power').value);
+  const radius = parseInt(document.getElementById('sl-radius').value);
+  const rf = Math.pow(500/radius,0.7), pf = Math.log10(power/60+1), cf = Math.log(count+1)/Math.log(21);
+  const du = Math.min(18,count*2.1+power/60*1.5)*rf;
+  const dc = 12.5*rf*pf*(1+cf*0.3);
+  const dw = (count*1.8+power/120*2)*rf;
+
+  compareChart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{data:['补建前','补建后'],textStyle:{color:'#64748b',fontSize:11},right:0},
+    grid:{top:30,right:80,bottom:30,left:40,containLabel:true},
+    xAxis:{type:'category',data:['设备利用率(%)','潜客转化率(%)','平均等待(min)','年化ROI(%)'],axisLabel:{color:'#94a3b8',fontSize:10}},
+    yAxis:{type:'value',axisLabel:{color:'#64748b',fontSize:10},splitLine:{lineStyle:{color:'rgba(255,255,255,0.05)'}}},
+    series:[
+      {
+        name:'补建前',type:'bar',barGap:0,barCategoryGap:'40%',
+        data:[BASE_STATS.util,BASE_STATS.conv,BASE_STATS.wait,BASE_STATS.roi],
+        itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#374151'},{offset:1,color:'#1f2937'}]),borderRadius:[4,4,0,0]}
+      },
+      {
+        name:'补建后',type:'bar',
+        data:[
+          Math.min(98,BASE_STATS.util+du),
+          Math.min(35,BASE_STATS.conv+dc),
+          Math.max(2,BASE_STATS.wait-dw),
+          Math.min(80,BASE_STATS.roi+dc*1.9-count*0.8)
+        ],
+        itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#10b981'},{offset:1,color:'#059669'}]),borderRadius:[4,4,0,0]},
+        label:{show:true,position:'top',color:'#10b981',fontSize:10,formatter:v=>v.value.toFixed(1)}
+      }
+    ]
+  });
+}
+
+// ============================================================
+// MODULE 4: REPORT (洞察)
+// ============================================================
+let selectedCity = 'changchun';
+let reportCharts = {};
+
+const CITY_DATA = {
+  changchun:{name:'长春市',pois:1200,cci:85.2,fault:6.8,occupy:18.2,conv:10.4,neg:38.1,market:'成熟型',tier:'省会城市',competitors:['特来电','国家电网','星星充电','云快充'],priority:'优化运维质量，深化品牌渗透'},
+  jilin:    {name:'吉林市',pois:620, cci:78.4,fault:9.2,occupy:22.5,conv:8.1, neg:41.8,market:'成长型',tier:'地级市',competitors:['特来电','国家电网','小桩联盟'],priority:'扩大覆盖密度，重点攻坚城区空白区'},
+  siping:   {name:'四平市',pois:310, cci:71.3,fault:11.4,occupy:25.8,conv:7.2,neg:45.3,market:'潜力型',tier:'地级市',competitors:['国家电网','小桩联盟'],priority:'首位建桩，抢占市场先机'},
+  tonghua:  {name:'通化市',pois:210, cci:68.7,fault:12.1,occupy:27.3,conv:6.8,neg:47.2,market:'潜力型',tier:'地级市',competitors:['国家电网'],priority:'政企联动，推动基础设施补短板'},
+  yanbian:  {name:'延边州', pois:420, cci:74.1,fault:10.3,occupy:24.1,conv:7.6,neg:43.5,market:'成长型',tier:'自治州',competitors:['特来电','国家电网'],priority:'民族地区差异化营销，提升服务体验'},
+  baishan:  {name:'白山市',pois:180, cci:63.2,fault:14.5,occupy:30.1,conv:5.9,neg:51.4,market:'蓝海型',tier:'地级市',competitors:['国家电网'],priority:'基础补能网络建设，培育用户习惯'},
+  liaoyuan: {name:'辽源市',pois:160, cci:61.4,fault:15.2,occupy:31.5,conv:5.5,neg:53.1,market:'蓝海型',tier:'地级市',competitors:['国家电网'],priority:'政策驱动入市，构建先发优势'},
+  songyuan: {name:'松原市',pois:280, cci:66.8,fault:12.8,occupy:28.6,conv:6.2,neg:49.2,market:'潜力型',tier:'地级市',competitors:['特来电','国家电网'],priority:'油田工人转型，差异化定位'},
+};
+
+function selectCity(el) {
+  document.querySelectorAll('.city-btn').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedCity = el.dataset.city;
+}
+
+function generateReport() {
+  const d = CITY_DATA[selectedCity];
+  document.getElementById('report-placeholder').style.display='none';
+  document.getElementById('report-content').classList.remove('visible');
+  const loading = document.getElementById('report-loading');
+  loading.style.display='flex';
+
+  const steps = ['初始化数据引擎','加载补能网络数据','运行 NLP 情感分析','计算 CCI 指数矩阵','扫描竞品格局','生成策略建议','报告渲染完成'];
+  let s=0;
+  const stepInterval = setInterval(()=>{
+    if(s<steps.length) { document.getElementById('loading-status').textContent=steps[s++]; }
+    else {
+      clearInterval(stepInterval);
+      loading.style.display='none';
+      renderReport(d);
+    }
+  },300);
+}
+
+function renderReport(d) {
+  const now = new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
+  const marketColors={成熟型:'var(--accent)',成长型:'var(--primary)',潜力型:'var(--warning)',蓝海型:'var(--secondary)'};
+  const mc = marketColors[d.market]||'var(--primary)';
+
+  document.getElementById('report-content').innerHTML = `
+    <div class="report-header-section">
+      <div class="report-city">📍 ${d.name} · 新能源补能网络市场渗透策略建议书</div>
+      <div class="report-date">生成时间：${now} · 数据来源：吉林省充电网络效能诊断平台</div>
+      <div class="report-tags">
+        <span class="report-tag tag-primary">${d.tier}</span>
+        <span class="report-tag" style="background:rgba(0,0,0,0.3);color:${mc};border:1px solid ${mc}">${d.market}</span>
+        <span class="report-tag tag-green">CCI ${d.cci}</span>
+        <span class="report-tag tag-purple">监测网点 ${d.pois.toLocaleString()} 个</span>
+      </div>
+    </div>
+
+    <div class="report-section">
+      <div class="report-section-title"><div class="rs-num">1</div>补能网络效能概览</div>
+      <div class="report-grid">
+        <div class="report-kpi"><div class="report-kpi-val">${d.cci}</div><div class="report-kpi-label">CCI 补能便利指数</div></div>
+        <div class="report-kpi"><div class="report-kpi-val" style="color:var(--danger)">${d.fault}%</div><div class="report-kpi-label">当前设备故障率</div></div>
+        <div class="report-kpi"><div class="report-kpi-val" style="color:var(--warning)">${d.occupy}%</div><div class="report-kpi-label">燃油车占位率</div></div>
+        <div class="report-kpi"><div class="report-kpi-val">${d.pois.toLocaleString()}</div><div class="report-kpi-label">监测充电 POI</div></div>
+        <div class="report-kpi"><div class="report-kpi-val" style="color:var(--accent)">${d.conv}%</div><div class="report-kpi-label">当前潜客转化率</div></div>
+        <div class="report-kpi"><div class="report-kpi-val" style="color:var(--danger)">${d.neg}%</div><div class="report-kpi-label">负面情感占比</div></div>
+      </div>
+      <div class="report-chart-row">
+        <div class="report-chart-box"><div class="rcb-title">补能效能分项评分</div><div id="rc-spider" style="height:160px"></div></div>
+        <div class="report-chart-box"><div class="rcb-title">竞品运营商市场份额</div><div id="rc-pie" style="height:160px"></div></div>
+      </div>
+    </div>
+
+    <div class="report-section">
+      <div class="report-section-title"><div class="rs-num">2</div>用户情感分析摘要</div>
+      <div class="report-chart-row">
+        <div class="report-chart-box" style="grid-column:1/-1"><div class="rcb-title">核心痛点负面情感得分（BERT 模型输出）</div><div id="rc-pain" style="height:120px"></div></div>
+      </div>
+      <div style="background:var(--bg-card);border-radius:8px;padding:12px;border:1px solid var(--border);font-size:12px;line-height:1.8;color:var(--text)">
+        <strong style="color:var(--primary)">情感洞察：</strong>
+        ${d.name}用户对<span style="color:var(--danger)">坏桩率</span>和<span style="color:var(--danger)">燃油车占位</span>的负面情感强度显著高于全省均值，得分分别达 <strong style="color:var(--danger)">-0.${80+Math.floor(d.fault)}</strong> 和 <strong style="color:var(--danger)">-0.${72+Math.floor(d.occupy/2)}</strong>。
+        用户对"补能确定性"的诉求远超对"充电速度"的敏感度，这意味着盲目扩张桩数量无法解决根本问题，
+        <strong style="color:var(--accent)">提升在线率与秒级状态同步</strong>才是改善体验的第一杠杆。
+      </div>
+    </div>
+
+    <div class="report-section">
+      <div class="report-section-title"><div class="rs-num">3</div>差异化营销策略建议</div>
+      <div class="strategy-list">
+        <div class="strategy-item urgent">
+          <div class="strategy-priority high">紧急</div>
+          <div class="strategy-text"><strong>坏桩清零行动：</strong>对故障率超过10%的站点实施48小时应急响应机制，优先更换故障模块。研究表明，故障率每降低5%，NPS提升约8个百分点，对下沉市场口碑传播效果显著。</div>
+        </div>
+        <div class="strategy-item urgent">
+          <div class="strategy-priority high">紧急</div>
+          <div class="strategy-text"><strong>燃油车占位治理：</strong>联合物业部门推进"充电专位"立法管理，同步引入地锁或挡车器设备。当前${d.occupy}%的占位率导致有效供给严重虚报，是用户不满的核心来源。</div>
+        </div>
+        <div class="strategy-item medium">
+          <div class="strategy-priority med">重要</div>
+          <div class="strategy-text"><strong>CCI 驱动选址补建：</strong>重点在 CCI&lt;70 的空白街道补建 120kW+ 快充桩。每缩短500m有效补能半径，潜客转化意愿非线性增长 12.5%，${d.name}预计可额外转化 <strong style="color:var(--accent)">${Math.round(d.pois*0.3).toLocaleString()}</strong> 名潜在车主。</div>
+        </div>
+        <div class="strategy-item">
+          <div class="strategy-priority">常规</div>
+          <div class="strategy-text"><strong>情感营销时机捕捉：</strong>当"冬季续航衰减"热词指数上升时，系统自动触发"冬季补能关怀方案"推送，替代硬性广告。建议配合本地微信生态（车友群、小红书）开展口碑裂变活动，ROI 预计提升 ${Math.round(d.conv*0.4*10)/10}个百分点。</div>
+        </div>
+        <div class="strategy-item">
+          <div class="strategy-priority">长期</div>
+          <div class="strategy-text"><strong>${d.priority}</strong> — 结合当地用户画像（农村转城镇居民、中小企业主、出行频率2-3次/周），定制"下沉专属权益包"，以充电会员积分绑定经销商售后，形成"补能-销售-服务"闭环生态。</div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('report-content').classList.add('visible');
+  setTimeout(()=>initReportCharts(d),50);
+}
+
+function initReportCharts(d) {
+  const spiderEl = document.getElementById('rc-spider');
+  const pieEl    = document.getElementById('rc-pie');
+  const painEl   = document.getElementById('rc-pain');
+  if(!spiderEl||!pieEl||!painEl) return;
+
+  if(reportCharts.spider) reportCharts.spider.dispose();
+  if(reportCharts.pie)    reportCharts.pie.dispose();
+  if(reportCharts.pain)   reportCharts.pain.dispose();
+
+  reportCharts.spider = echarts.init(spiderEl,'dark');
+  reportCharts.spider.setOption({
+    backgroundColor:'transparent',
+    radar:{
+      indicator:[{name:'覆盖密度',max:100},{name:'设备在线率',max:100},{name:'充电速度',max:100},{name:'价格竞争力',max:100},{name:'服务响应',max:100},{name:'用户满意度',max:100}],
+      shape:'polygon',splitNumber:3,
+      axisName:{color:'#64748b',fontSize:9},
+      splitLine:{lineStyle:{color:'rgba(0,212,255,0.1)'}},
+      axisLine:{lineStyle:{color:'rgba(0,212,255,0.2)'}},
+    },
+    series:[{type:'radar',data:[{
+      value:[d.cci-10,100-d.fault*5,75,80,72,100-d.neg],
+      lineStyle:{color:'#00d4ff',width:2},
+      areaStyle:{color:'rgba(0,212,255,0.15)'},
+      itemStyle:{color:'#00d4ff'},symbolSize:4
+    }]}]
+  });
+
+  reportCharts.pie = echarts.init(pieEl,'dark');
+  const compData = d.competitors.map((c,i)=>({
+    name:c,value:Math.round((d.pois*(0.4-i*0.08)+Math.random()*50))
+  }));
+  reportCharts.pie.setOption({
+    backgroundColor:'transparent',
+    legend:{show:false},
+    tooltip:{trigger:'item',formatter:'{b}: {d}%'},
+    series:[{type:'pie',radius:['40%','70%'],data:compData,
+      label:{fontSize:9,color:'#94a3b8'},
+      itemStyle:{borderColor:'#0d1526',borderWidth:2}
+    }]
+  });
+
+  reportCharts.pain = echarts.init(painEl,'dark');
+  reportCharts.pain.setOption({
+    backgroundColor:'transparent',
+    tooltip:{trigger:'axis'},
+    grid:{top:5,right:20,bottom:20,left:80,containLabel:false},
+    xAxis:{type:'value',min:-1,max:0,axisLabel:{color:'#64748b',fontSize:9,formatter:v=>v.toFixed(1)},splitLine:{lineStyle:{color:'rgba(255,255,255,0.05)'}}},
+    yAxis:{type:'category',data:['坏桩故障','燃油车占位','等待时长','信息滞后','充电功率'],axisLabel:{color:'#94a3b8',fontSize:10}},
+    series:[{type:'bar',barMaxWidth:12,
+      data:[-0.82,-0.79,-0.68,-0.61,-0.45].map((v,i)=>({
+        value:v+(Math.random()-0.5)*0.05,
+        itemStyle:{color:new echarts.graphic.LinearGradient(1,0,0,0,[{offset:0,color:'rgba(239,68,68,0.8)'},{offset:1,color:'#ef4444'}]),borderRadius:[0,4,4,0]}
+      })),
+      label:{show:true,position:'insideRight',color:'#fff',fontSize:9,formatter:p=>p.value.toFixed(2)}
+    }]
+  });
+}
+
+// ============================================================
+// MODULE SWITCHING
+// ============================================================
+function switchModule(el) {
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelectorAll('.module').forEach(m=>m.classList.remove('active'));
+  el.classList.add('active');
+  const mod = document.getElementById(el.dataset.mod);
+  mod.classList.add('active');
+
+  // Lazy init
+  if(el.dataset.mod==='mod-jj' && !mapInstance) setTimeout(initMap,100);
+  if(el.dataset.mod==='mod-gr') { setTimeout(()=>{
+    if(!charts.wordcloud) initGR();
+    else Object.values(charts).forEach(c=>c&&c.resize&&c.resize());
+  },50); }
+  if(el.dataset.mod==='mod-pj') { setTimeout(()=>{
+    if(!simMap) { initSimMap(); onSimChange(); }
+    if(!compareChart) updateCompareChart();
+    simMap && simMap.invalidateSize();
+  },100); }
+}
+
+// ============================================================
+// COUNTERS & LIVE DATA
+// ============================================================
+let recordCount = 500000;
+function startCounters() {
+  setInterval(()=>{
+    recordCount += Math.floor(Math.random()*150)+50;
+    document.getElementById('stat-records').textContent = recordCount.toLocaleString();
+    // Fluctuate header KPIs slightly
+    const util = (73.2 + (Math.random()-0.5)*0.4).toFixed(1);
+    const cci  = (82.4 + (Math.random()-0.5)*0.3).toFixed(1);
+    document.getElementById('hkpi-util').innerHTML = util+'<span style="font-size:12px">%</span>';
+    document.getElementById('hkpi-cci').textContent = cci;
+  }, 3000);
+
+  // Ticker time
+  setInterval(()=>{
+    const now = new Date();
+    document.getElementById('ticker-time').textContent =
+      `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  }, 1000);
+}
+
+// Window resize handler
+window.addEventListener('resize', ()=>{
+  Object.values(charts).forEach(c=>c&&c.resize&&c.resize());
+  Object.values(reportCharts).forEach(c=>c&&c.resize&&c.resize());
+  if(compareChart) compareChart.resize();
+  if(mapInstance) mapInstance.invalidateSize();
+  if(simMap) simMap.invalidateSize();
+});
+
+// ============================================================
+// INIT
+// ============================================================
+document.addEventListener('DOMContentLoaded',()=>{
+  startCounters();
+  initMap();
+  // Pre-warm emotion module in background
+  setTimeout(initGR, 800);
+});
+</script>
+</body>
+</html>
